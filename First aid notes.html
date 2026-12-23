@@ -1,0 +1,78 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>First aid notes</title>
+<meta name="claude:search" content="Searchable first aid study notes on injuries and conditions with their symptoms. Add, edit and delete your own topics.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: header + search, then an A-Z jumpable stack of topic cards */
+:root{--bg:#f3f6f5;--card:#fff;--fg:#14211e;--mute:#566662;--line:#d6dfdc;--accent:#0b7a55;--on:#fff;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1715;--card:#17221f;--fg:#e6efec;--mute:#9db0aa;--line:#2b3a36;--accent:#4cc79a;--on:#062016;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1715;--card:#17221f;--fg:#e6efec;--mute:#9db0aa;--line:#2b3a36;--accent:#4cc79a;--on:#062016;--bad:#ff8a80;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:1.8rem;margin:0}h2{font-size:1.15rem;margin:0}
+p{margin:4px 0}.mute{color:var(--mute)}
+.bar{display:flex;gap:8px;margin:16px 0}
+input,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;box-sizing:border-box;min-width:0}
+button{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:8px 14px;cursor:pointer}
+button.main{background:var(--accent);color:var(--on);border-color:var(--accent);white-space:nowrap}
+button.del{color:var(--bad)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+article,form{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px;overflow-wrap:anywhere}
+ul{margin:8px 0;padding-left:20px}li::marker{color:var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+article button{font-size:.85rem;padding:4px 10px}
+label{display:block;margin-bottom:10px;font-weight:600}label input,label textarea{font-weight:400;margin-top:4px}
+</style>
+<main>
+<h1>First aid notes</h1>
+<p class="mute">Study notes on injuries and conditions. In an emergency in Denmark or elsewhere in the EU, call 112.</p>
+<div class="bar"><input id="q" type="search" placeholder="Search name or symptom" aria-label="Search"><button id="add" class="main" disabled>Add topic</button></div>
+<p id="status" class="mute" role="status">Loading notes…</p>
+<form id="form" hidden>
+<label>Name<input id="f-name" required maxlength="100"></label>
+<label>What it is<textarea id="f-desc" rows="3" maxlength="2000"></textarea></label>
+<label>Symptoms (one per line)<textarea id="f-sym" rows="6" maxlength="4000"></textarea></label>
+<label>Extra note<textarea id="f-note" rows="2" maxlength="2000"></textarea></label>
+<div class="row"><button class="main">Save</button><button type="button" id="cancel">Cancel</button></div>
+<p id="err" role="alert"></p>
+</form>
+<div id="list"></div>
+</main>
+<script>
+(async()=>{
+const $=id=>document.getElementById(id);
+let topics=[],editing=null,armed=null,col=null;
+const el=(t,text,cls)=>{const e=document.createElement(t);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+function render(){
+ const q=$('q').value.trim().toLowerCase();
+ const shown=topics.filter(t=>!q||[t.name,t.desc,t.note,...(t.symptoms||[])].join(' ').toLowerCase().includes(q));
+ $('list').replaceChildren(...shown.map(t=>{
+  const a=el('article');a.append(el('h2',t.name));
+  if(t.desc)a.append(el('p',t.desc));
+  if((t.symptoms||[]).length){const u=el('ul');t.symptoms.forEach(s=>u.append(el('li',s)));a.append(u)}
+  if(t.note)a.append(el('p',t.note,'mute'));
+  const r=el('div','','row'),e=el('button','Edit'),d=el('button',armed===t.id?'Tap again to delete':'Delete','del');
+  e.onclick=()=>open(t);
+  d.onclick=async()=>{if(armed!==t.id){armed=t.id;render();return}armed=null;try{await col.doc(t.id).delete()}catch(x){$('status').textContent='Could not delete. You may only have view access.'}};
+  r.append(e,d);a.append(r);return a}));
+ $('status').textContent=!topics.length?'No topics yet. Tap Add topic to write the first one.':!shown.length?'Nothing matches your search.':'';
+}
+function open(t){editing=t;$('f-name').value=t?.name||'';$('f-desc').value=t?.desc||'';$('f-sym').value=(t?.symptoms||[]).join('\n');$('f-note').value=t?.note||'';$('err').textContent='';$('form').hidden=false;$('form').scrollIntoView();$('f-name').focus()}
+$('add').onclick=()=>open(null);
+$('cancel').onclick=()=>$('form').hidden=true;
+$('q').oninput=render;
+$('form').onsubmit=async ev=>{ev.preventDefault();
+ const data={name:$('f-name').value.trim(),desc:$('f-desc').value.trim(),symptoms:$('f-sym').value.split('\n').map(s=>s.trim()).filter(Boolean),note:$('f-note').value.trim(),order:editing?editing.order:Date.now()};
+ if(!data.name)return;
+ try{await (editing?col.doc(editing.id):col.doc('t'+Date.now())).set(data);$('form').hidden=true}
+ catch(x){$('err').textContent='Could not save. Check your connection and that you have edit access.'}};
+const fail=()=>$('status').textContent='Notes can’t load in this view. Sign in to Claude and reopen the page.';
+const timer=setTimeout(fail,10000);
+const db=window.claude?.use?await claude.use('db'):null;
+if(!db){clearTimeout(timer);fail();return}
+col=db.collection('topics');$('add').disabled=false;
+col.onSnapshot(s=>{clearTimeout(timer);topics=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.order-b.order);render()},()=>{clearTimeout(timer);fail()});
+})();
+</script>
+
+</body></html>
